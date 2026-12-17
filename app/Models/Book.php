@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BookStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Book extends Model
 {
@@ -27,5 +28,11 @@ class Book extends Model
             'status' => BookStatus::class,
             'rating' => 'integer',
         ];
+    }
+
+    // Laravel u pozadina napravi join
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class);
     }
 }
