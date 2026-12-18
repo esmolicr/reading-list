@@ -21,5 +21,11 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        //pozove seedere redom koji su navedeno 
+        $this->call([
+            CategorySeeder::class,
+            BookSeeder::class,
+        ]);
     }
 }
