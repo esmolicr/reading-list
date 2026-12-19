@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'open_library' => [
+        'base_url' => 'https://openlibrary.org',
+        'covers_url' => 'https://covers.openlibrary.org',
+        'timeout' => 10,
+    ],
+
 ];
