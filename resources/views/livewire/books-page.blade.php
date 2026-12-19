@@ -44,6 +44,19 @@
         </p>
         @endif
 
+        {{-- Poruka nakon spremanja knjige --}}
+        @if ($notice)
+        <div
+            role="status"
+            @class([ 'mt-4 rounded-lg border px-4 py-3 text-sm' , 'border-green-200 bg-green-50 text-green-700'=> $notice['type'] === 'success',
+            'border-sky-200 bg-sky-50 text-sky-700' => $notice['type'] === 'info',
+            'border-red-200 bg-red-50 text-red-700' => $notice['type'] === 'error',
+            ])
+            >
+            {{ $notice['text'] }}
+        </div>
+        @endif
+
         {{-- Rezultati pretrage --}}
         @if (! empty($results))
         <div
@@ -72,7 +85,27 @@
                     @if ($result['year'])
                     <p class="mt-1 text-xs text-stone-400">{{ $result['year'] }}</p>
                     @endif
+
+                    {{-- Gumb Spremi ili oznaka da je knjiga već spremljena --}}
+                    <div class="mt-auto pt-3">
+                        @if ($result['isbn'] && in_array($result['isbn'], $savedIsbns))
+                        <span class="flex w-full items-center justify-center rounded-lg bg-green-50 px-3 py-1.5 text-sm font-medium text-green-700">
+                            Spremljeno ✓
+                        </span>
+                        @else
+                        <button
+                            type="button"
+                            wire:click="saveBook({{ $index }})"
+                            wire:loading.attr="disabled"
+                            wire:target="saveBook({{ $index }})"
+                            class="w-full rounded-lg border border-amber-500 px-3 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-60">
+                            <span wire:loading.remove wire:target="saveBook({{ $index }})">Spremi</span>
+                            <span wire:loading wire:target="saveBook({{ $index }})">Spremam…</span>
+                        </button>
+                        @endif
+                    </div>
                 </div>
+
             </article>
             @endforeach
         </div>
