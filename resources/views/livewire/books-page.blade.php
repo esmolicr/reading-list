@@ -111,4 +111,111 @@
         </div>
         @endif
     </section>
+
+    {{-- Moja lista: spremljene knjige iz baze --}}
+    <section class="mt-10">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <h2 class="text-lg font-semibold">Moja lista</h2>
+                <p class="text-sm text-stone-500">Ukupno knjiga: {{ $books->total() }}</p>
+            </div>
+
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <label for="search" class="sr-only">Pretraži spremljene knjige</label>
+                <input
+                    id="search"
+                    type="search"
+                    wire:model.live.debounce.300ms="search"
+                    placeholder="Pretraži po naslovu, autoru ili ISBN-u"
+                    class="w-full rounded-lg border border-stone-300 bg-white px-4 py-2 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 sm:w-72">
+
+                <label for="status" class="sr-only">Filtriraj po statusu</label>
+                <select
+                    id="status"
+                    wire:model.live="status"
+                    class="rounded-lg border border-stone-300 bg-white px-4 py-2 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200">
+                    <option value="">Svi statusi</option>
+                    @foreach ($statuses as $statusOption)
+                    <option value="{{ $statusOption->value }}">{{ $statusOption->getLabel() }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+
+        @if ($books->isEmpty())
+        {{-- Prazno stanje: nema knjiga uopće ili ništa ne odgovara filteru --}}
+        <div class="mt-6 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-stone-500">
+            @if ($search !== '' || $status !== '')
+            <p>Nijedna knjiga ne odgovara pretrazi.</p>
+            <button
+                type="button"
+                wire:click="clearFilters"
+                class="mt-3 text-sm font-medium text-amber-700 hover:underline">
+                Očisti filtere
+            </button>
+            @else
+            <p>Još nemaš spremljenih knjiga. Potraži neku iznad i klikni „Spremi”.</p>
+            @endif
+        </div>
+        @else
+        <div
+            wire:loading.class="opacity-50"
+            wire:target="search, status"
+            class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            @foreach ($books as $book)
+            <article
+                wire:key="book-{{ $book->id }}"
+                class="flex flex-col overflow-hidden rounded-lg border border-stone-200 bg-white">
+                @if ($book->cover_url)
+                <img
+                    src="{{ $book->cover_url }}"
+                    alt="Naslovnica: {{ $book->title }}"
+                    loading="lazy"
+                    class="aspect-[2/3] w-full bg-stone-100 object-cover">
+                @else
+                <div class="flex aspect-[2/3] w-full items-center justify-center bg-stone-100 text-sm text-stone-400">
+                    Bez naslovnice
+                </div>
+                @endif
+
+                <div class="flex flex-1 flex-col gap-2 p-3">
+                    <div>
+                        <h3 class="font-semibold leading-tight">{{ $book->title }}</h3>
+                        <p class="mt-1 text-sm text-stone-500">{{ $book->author }}</p>
+                    </div>
+
+                    {{-- Status u boji (boje iz BookStatus::badgeClasses) --}}
+                    <span class="w-fit rounded-full px-2.5 py-0.5 text-xs font-medium {{ $book->status->badgeClasses() }}">
+                        {{ $book->status->getLabel() }}
+                    </span>
+
+                    @if ($book->rating)
+                    <p class="text-sm text-amber-500" aria-label="Ocjena {{ $book->rating }} od 5">
+                        {{ str_repeat('★', $book->rating) }}<span class="text-stone-300">{{ str_repeat('★', 5 - $book->rating) }}</span>
+                    </p>
+                    @endif
+
+                    {{-- Kategorije: već učitane preko with('categories'), bez novih upita --}}
+                    @if ($book->categories->isNotEmpty())
+                    <div class="flex flex-wrap gap-1">
+                        @foreach ($book->categories as $category)
+                        <span
+                            wire:key="book-{{ $book->id }}-category-{{ $category->id }}"
+                            class="rounded bg-stone-100 px-2 py-0.5 text-xs text-stone-600">
+                            {{ $category->name }}
+                        </span>
+                        @endforeach
+                    </div>
+                    @endif
+                </div>
+            </article>
+            @endforeach
+        </div>
+
+        {{-- Paginacija (Livewire, bez osvježavanja stranice) --}}
+        <div class="mt-6">
+            {{ $books->links() }}
+        </div>
+        @endif
+    </section>
 </div>

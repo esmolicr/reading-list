@@ -30,4 +30,14 @@ enum BookStatus: string implements HasLabel, HasColor
             self::Read => 'success',
         };
     }
+
+    //tailwind klase za status na javnoj stranici (iste boje kao u Filamentu)
+    public function badgeClasses(): string
+    {
+        return match ($this) {
+            self::WantToRead => 'bg-stone-100 text-stone-700',
+            self::Reading => 'bg-amber-100 text-amber-800',
+            self::Read => 'bg-green-100 text-green-800',
+        };
+    }
 }

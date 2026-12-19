@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Enums\BookStatus;
 use App\Exceptions\OpenLibraryException;
 use App\Models\Book;
 use App\Services\BookService;
@@ -9,10 +10,13 @@ use App\Services\OpenLibraryService;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Title('Moje knjige')]
 class BooksPage extends Component
 {
+    use WithPagination;
+
     //javna svojstva - Livewire pozove render(), 
     //uzme sva public svojstva komponente i preda ih viewu kao varijable istog imena
 
@@ -30,6 +34,12 @@ class BooksPage extends Component
 
     //poruka nakon spremanja, npr. ['type' => 'success', 'text' => '...']
     public ?array $notice = null;
+
+    //pretraga spremljenih knjiga (uzivo)
+    public string $search = '';
+
+    //filter po statusu ('' = svi statusi)
+    public string $status = '';
 
     protected function rules(): array
     {
@@ -87,6 +97,24 @@ class BooksPage extends Component
             : ['type' => 'info', 'text' => "„{$book->title}” je već na tvojoj listi."];
     }
 
+    //lifecycle hook: Livewire ga sam pozove kad se $search promijeni
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    // Isto za filter statusa
+    public function updatedStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('search', 'status');
+        $this->resetPage();
+    }
+
     //ovo moze biti sporo za milijun knjiga - onda je moguce napraviti indeks - unutarnji pomocni alat same baze
     //baza sama automatski zapise isbn po redu, a uz njih pokazatelj na redak u tablici books
     //to bi trebala biti brza pretraga
@@ -95,10 +123,24 @@ class BooksPage extends Component
         //koji od prikazanih rezultata su vec u bazi (jedan upit za sve)
         $isbns = collect($this->results)->pluck('isbn')->filter()->all();
 
+        //spremljene knjige: kategorije unaprijed (eager loading, bez N+1),
+        //pretraga, filter po statusu, najnovije prve, 8 po stranici
+        $books = Book::query()
+            ->with('categories')
+            ->search($this->search)
+            ->when(
+                BookStatus::tryFrom($this->status), //try jer je moguce da se s fronta podvali neki koji ne postoji
+                fn($builder, $status) => $builder->where('status', $status)
+            )
+            ->latest('id') //najnovije, od najveceg id-a, ne uzimam time u slucaju da ih je vise spremljeno u istoj min
+            ->paginate(8);
+
         return view('livewire.books-page', [
             'savedIsbns' => $isbns
                 ? Book::whereIn('isbn', $isbns)->pluck('isbn')->all()
                 : [],
+            'books' => $books,
+            'statuses' => BookStatus::cases(),
         ]);
     }
 }
