@@ -6,9 +6,14 @@ use App\Enums\BookStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Builder;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 
 class Book extends Model
 {
+
+    use LogsActivity;
+
     // fillable - sigurnosna mjera, moguć upis samo ovih polja
     // onemogućava da netko ubaci npr id
     protected $fillable = [
@@ -35,6 +40,21 @@ class Book extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class);
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('books')
+            ->logFillable()
+            ->logOnlyDirty() //DIRTY=promijenjeno
+            ->dontLogEmptyChanges() //ako nista nije promijenjeno, ne zapisuj
+            ->setDescriptionForEvent(fn(string $eventName) => match ($eventName) {
+                'created' => 'Knjiga je dodana',
+                'updated' => 'Knjiga je izmijenjena',
+                'deleted' => 'Knjiga je obrisana',
+                default => $eventName,
+            });
     }
 
     //pretraga po naslovu, autoru ili ISBN-u: Book::query()->search('dune')
