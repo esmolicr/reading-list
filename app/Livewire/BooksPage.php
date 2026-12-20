@@ -8,6 +8,7 @@ use App\Models\Book;
 use App\Services\BookService;
 use App\Services\OpenLibraryService;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -62,6 +63,18 @@ class BooksPage extends Component
         $this->validate();
 
         $this->reset('results', 'apiError', 'notice');
+
+        //najvise 10 pretraga u minuti po korisniku (stiti Open Library i nas server)
+        $limiterKey = 'open-library-search:' . request()->ip();
+
+        if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
+            $this->apiError = 'Previše pretraga u kratkom vremenu. Pokušaj ponovno za '
+                . RateLimiter::availableIn($limiterKey) . ' s.';
+
+            return;
+        }
+
+        RateLimiter::hit($limiterKey, 60); //zabiljezi pokusaj, brojac neka vrijedi 60s
 
         try {
             $this->results = $openLibrary->search($this->query);
