@@ -113,14 +113,17 @@
     </section>
 
     {{-- Moja lista: spremljene knjige iz baze --}}
-    <section class="mt-10">
+    {{-- Alpine: "view" pamti grid/list prikaz (i nakon osvježavanja), "selected" je knjiga otvorena u modalu --}}
+    <section
+        class="mt-10"
+        x-data="{ view: $persist('grid').as('books-view'), selected: null }">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="text-lg font-semibold">Moja lista</h2>
                 <p class="text-sm text-stone-500">Ukupno knjiga: {{ $books->total() }}</p>
             </div>
 
-            <div class="flex flex-col gap-3 sm:flex-row">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <label for="search" class="sr-only">Pretraži spremljene knjige</label>
                 <input
                     id="search"
@@ -139,6 +142,26 @@
                     <option value="{{ $statusOption->value }}">{{ $statusOption->getLabel() }}</option>
                     @endforeach
                 </select>
+
+                {{-- Alpine: prebacivanje između mreže i popisa (bez servera) --}}
+                <div class="flex w-fit rounded-lg border border-stone-300 bg-white p-1" role="group" aria-label="Način prikaza">
+                    <button
+                        type="button"
+                        x-on:click="view = 'grid'"
+                        :aria-pressed="(view === 'grid').toString()"
+                        :class="view === 'grid' ? 'bg-amber-500 text-white' : 'text-stone-600 hover:bg-stone-100'"
+                        class="rounded-md px-3 py-1 text-sm font-medium">
+                        Mreža
+                    </button>
+                    <button
+                        type="button"
+                        x-on:click="view = 'list'"
+                        :aria-pressed="(view === 'list').toString()"
+                        :class="view === 'list' ? 'bg-amber-500 text-white' : 'text-stone-600 hover:bg-stone-100'"
+                        class="rounded-md px-3 py-1 text-sm font-medium">
+                        Popis
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -158,22 +181,28 @@
             @endif
         </div>
         @else
+        {{-- Raspored ovisi o Alpine varijabli "view": mreža kartica ili popis redova --}}
         <div
             wire:loading.class="opacity-50"
             wire:target="search, status"
-            class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            class="mt-6"
+            :class="view === 'grid' ? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' : 'flex flex-col gap-3'">
             @foreach ($books as $book)
             <article
                 wire:key="book-{{ $book->id }}"
-                class="flex flex-col overflow-hidden rounded-lg border border-stone-200 bg-white">
+                class="flex overflow-hidden rounded-lg border border-stone-200 bg-white"
+                :class="view === 'grid' ? 'flex-col' : 'flex-row'">
                 @if ($book->cover_url)
                 <img
                     src="{{ $book->cover_url }}"
                     alt="Naslovnica: {{ $book->title }}"
                     loading="lazy"
-                    class="aspect-[2/3] w-full bg-stone-100 object-cover">
+                    class="aspect-[2/3] bg-stone-100 object-cover"
+                    :class="view === 'grid' ? 'w-full' : 'w-20 shrink-0 sm:w-24'">
                 @else
-                <div class="flex aspect-[2/3] w-full items-center justify-center bg-stone-100 text-sm text-stone-400">
+                <div
+                    class="flex aspect-[2/3] items-center justify-center bg-stone-100 text-center text-sm text-stone-400"
+                    :class="view === 'grid' ? 'w-full' : 'w-20 shrink-0 sm:w-24'">
                     Bez naslovnice
                 </div>
                 @endif
@@ -207,6 +236,14 @@
                         @endforeach
                     </div>
                     @endif
+
+                    {{-- Alpine: otvori modal s podacima ove knjige (bez zahtjeva serveru) --}}
+                    <button
+                        type="button"
+                        x-on:click="selected = @js($book->toModalData())"
+                        class="mt-auto w-fit pt-1 text-sm font-medium text-amber-700 hover:underline">
+                        Detalji
+                    </button>
                 </div>
             </article>
             @endforeach
@@ -217,5 +254,83 @@
             {{ $books->links() }}
         </div>
         @endif
+
+        {{-- Alpine modal s detaljima knjige --}}
+        <div
+            x-show="selected"
+            x-cloak
+            x-transition.opacity
+            x-on:keydown.escape.window="selected = null"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div
+                x-show="selected"
+                x-transition
+                x-trap.noscroll="selected"
+                x-on:click.outside="selected = null"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="book-modal-title"
+                class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+                <template x-if="selected">
+                    <div>
+                        <div class="flex gap-4">
+                            <template x-if="selected.cover_url">
+                                <img
+                                    :src="selected.cover_url"
+                                    :alt="'Naslovnica: ' + selected.title"
+                                    class="aspect-[2/3] w-24 shrink-0 rounded bg-stone-100 object-cover">
+                            </template>
+
+                            <div class="min-w-0">
+                                <h3 id="book-modal-title" class="text-lg font-semibold leading-tight" x-text="selected.title"></h3>
+                                <p class="mt-1 text-sm text-stone-500" x-text="selected.author"></p>
+                                <span
+                                    class="mt-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                    :class="selected.status_classes"
+                                    x-text="selected.status"></span>
+                                <p x-show="selected.rating" class="mt-2 text-amber-500">
+                                    <span x-text="'★'.repeat(selected.rating ?? 0)"></span><span class="text-stone-300" x-text="'★'.repeat(5 - (selected.rating ?? 0))"></span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <dl class="mt-5 space-y-3 text-sm">
+                            <div x-show="selected.categories.length">
+                                <dt class="font-medium text-stone-700">Kategorije</dt>
+                                <dd class="mt-1 flex flex-wrap gap-1">
+                                    <template x-for="category in selected.categories" :key="category">
+                                        <span class="rounded bg-stone-100 px-2 py-0.5 text-xs text-stone-600" x-text="category"></span>
+                                    </template>
+                                </dd>
+                            </div>
+
+                            <div x-show="selected.isbn">
+                                <dt class="font-medium text-stone-700">ISBN</dt>
+                                <dd class="mt-1 text-stone-600" x-text="selected.isbn"></dd>
+                            </div>
+
+                            <div>
+                                <dt class="font-medium text-stone-700">Bilješke</dt>
+                                <dd class="mt-1 whitespace-pre-line text-stone-600" x-text="selected.notes || 'Nema bilješki.'"></dd>
+                            </div>
+
+                            <div x-show="selected.added_at">
+                                <dt class="font-medium text-stone-700">Dodano na listu</dt>
+                                <dd class="mt-1 text-stone-600" x-text="selected.added_at"></dd>
+                            </div>
+                        </dl>
+                    </div>
+                </template>
+
+                <div class="mt-6 flex justify-end">
+                    <button
+                        type="button"
+                        x-on:click="selected = null"
+                        class="rounded-lg bg-stone-800 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700">
+                        Zatvori
+                    </button>
+                </div>
+            </div>
+        </div>
     </section>
 </div>

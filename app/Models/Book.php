@@ -53,4 +53,21 @@ class Book extends Model
                 ->orWhere('isbn', 'like', "%{$term}%");
         });
     }
+
+    //podaci za modal s detaljima na javnoj stranici (Alpine.js ih dobije kao JavaScript objekt)
+    public function toModalData(): array
+    {
+        return [
+            'title' => $this->title,
+            'author' => $this->author,
+            'cover_url' => $this->cover_url,
+            'status' => $this->status->getLabel(),
+            'status_classes' => $this->status->badgeClasses(),
+            'rating' => $this->rating,
+            'isbn' => $this->isbn,
+            'notes' => $this->notes,
+            'categories' => $this->categories->pluck('name')->all(), //ne radi novi upit, jer su kategorije vec ucitane preko with('categories')
+            'added_at' => $this->created_at?->format('d.m.Y.'),
+        ];
+    }
 }
