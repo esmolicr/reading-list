@@ -14,7 +14,7 @@ class ListBooksRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true; //jer je popis jaavan
+        return true; //jer je popis javan
     }
 
     /**
